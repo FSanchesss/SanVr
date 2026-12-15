@@ -193,7 +193,15 @@ pub fn installed() -> bool {
 /// `NativeAim` not off and the image (`blake3_hex`) is [`BUILD`]. Call
 /// before the title runs.
 pub fn install_for(blake3_hex: &str, base: usize) {
-    let Some(aim) = crate::modules::gameinput::aim_settings() else { return };
+    let Some(aim) = crate::modules::gameinput::aim_settings().filter(|a| a.native) else {
+        // VR mode (`larp_gpu::vr`) steers the camera with the head through
+        // the same look input, with or without the mouse.
+        if larp_gpu::vr::enabled() && blake3_hex == BUILD {
+            // SAFETY: the image of [`BUILD`] at `base`, before the title runs.
+            unsafe { install(base, None, false, false, false) };
+        }
+        return;
+    };
     if !aim.native {
         tracing::info!("mouse aiming: through the right stick (NativeAim = 0)");
         return;
@@ -203,7 +211,7 @@ pub fn install_for(blake3_hex: &str, base: usize) {
         return;
     }
     // SAFETY: the image of [`BUILD`] at `base`, before the title runs.
-    unsafe { install(base, aim.sensitivity, aim.invert_y, aim.menus) };
+    unsafe { install(base, aim.sensitivity, aim.invert_y, aim.menus, true) };
 }
 
 /// Installs the look hook: `base` the title's image, of [`BUILD`];
@@ -212,7 +220,7 @@ pub fn install_for(blake3_hex: &str, base: usize) {
 ///
 /// # Safety
 /// `base` is the mapped title image of [`BUILD`], and no title thread runs.
-pub unsafe fn install(base: usize, sensitivity: Option<f32>, invert_y: bool, menus: bool) {
+pub unsafe fn install(base: usize, sensitivity: Option<f32>, invert_y: bool, menus: bool, mouse: bool) {
     let sens = sensitivity.filter(|s| s.is_finite() && *s > 0.0).unwrap_or(DEFAULT_SENS).clamp(0.00005, 0.05);
     SENS_BITS.store(sens.to_bits(), Ordering::Relaxed);
     INVERT_Y.store(invert_y, Ordering::Relaxed);
@@ -234,9 +242,13 @@ pub unsafe fn install(base: usize, sensitivity: Option<f32>, invert_y: bool, men
                 invert_y,
                 "mouse aiming: 1:1 through the title's look (released on its menus, F10 and the weapon wheel)"
             );
-            start_raw_input_thread();
+            if mouse {
+                start_raw_input_thread();
+            } else {
+                tracing::info!("look input: hooked for VR head steering (no mouse capture)");
+            }
             // SAFETY: as this function.
-            if menus {
+            if menus && mouse {
                 unsafe { install_menus(base) };
             }
         }
@@ -296,6 +308,8 @@ unsafe extern "C" fn look_returned(_rax: u64, slot: *mut u64) {
     if changed {
         tracing::info!(locked, "mouse aiming: LookInputBlock camera-look lock state changed");
     }
+    // VR mode: the head's turn this tick (`larp_gpu::vr::look`).
+    let head = larp_gpu::vr::look(now_ms, locked, block_locked);
     if block_locked {
         if locked {
             discard_raw();
@@ -313,16 +327,17 @@ unsafe extern "C" fn look_returned(_rax: u64, slot: *mut u64) {
     let inv_y = INVERT_Y.load(Ordering::Relaxed);
     let scale = [sens * sx, if inv_y { sens * sy } else { -sens * sy }];
     let (dx, dy) = take_delta(block as usize, now_ms, scale);
-    if dx == 0 && dy == 0 {
+    if dx == 0 && dy == 0 && head.is_none() {
         return;
     }
+    let (head_h, head_p) = head.unwrap_or((0.0, 0.0));
     let _ = std::panic::catch_unwind(|| {
         // SAFETY: `block` is the live `LookInputBlock` the look just filled.
         unsafe {
             // RAGE axes: mouse right turns clockwise (heading down), mouse
             // up (dy < 0) raises the pitch.
-            let dh = -(dx as f32) * sens * sx;
-            let dp = if inv_y { dy as f32 } else { -(dy as f32) } * sens * sy;
+            let dh = -(dx as f32) * sens * sx + head_h;
+            let dp = if inv_y { dy as f32 } else { -(dy as f32) } * sens * sy + head_p;
             let heading = (block as *mut u8).cast::<f32>();
             let pitch = (block as *mut u8).add(0x04).cast::<f32>();
             let (h, p) = (heading.read_unaligned(), pitch.read_unaligned());

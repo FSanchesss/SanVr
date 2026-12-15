@@ -1,3 +1,25 @@
+# SanVr (beta)
+
+**SanVr** is [VODKA](https://github.com/skuza-oss/vodka) with a **VR mode** for OpenXR headsets (Meta Quest through
+Link or SteamVR). It is made to be installed and started from [SanLauncher](https://github.com/FSanchesss/SanLauncher),
+which sets everything up. **Beta:** expect rough edges.
+
+- VR turns on with `LARP_VR=1` (SanLauncher's "VR" installation sets it). Without it, SanVr plays like VODKA.
+- The head turns the camera, walking and aiming follow the head, the picture fills the view, the HUD floats in
+  front of you, and L3 crouches.
+- Recommended: Series S, DLSS Performance and frame generation off, for a steady frame rate.
+- The VR code is in `crates/larp-gpu/src/vr.rs`. Everything else is VODKA's, under the same license (GPL-3.0-or-later).
+- No game files are included: you need your own copy.
+
+**Português:** o SanVr é o VODKA com um **modo VR** para óculos OpenXR (Meta Quest pelo Link ou SteamVR), feito para
+ser instalado e aberto pelo SanLauncher. É **beta**. O VR liga com `LARP_VR=1`; a cabeça vira a câmera, andar e mirar
+seguem a cabeça, a imagem preenche a visão e o L3 agacha. Recomendado: Series S, DLSS Performance e geração de quadros
+desligada. Nenhum arquivo do jogo vem junto.
+
+Credits: VODKA by skuza-oss and its contributors; VR mode by FSanchesss.
+
+---
+
 # VODKA
 
 **[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**

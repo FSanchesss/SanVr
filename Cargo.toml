@@ -28,6 +28,8 @@ larp-opus = { path = "crates/larp-opus" }
 # External crates
 # BCPack, AVX2 with scalar fallback (MIT OR Apache-2.0). Verify cache parity before updating.
 fast-bcpack = "=0.2.0"
+# OpenXR (VR mode, `larp-gpu` `vr.rs`); the runtime is loaded without the loader (MIT OR Apache-2.0).
+openxr = { version = "0.23.0", default-features = false }
 anyhow = "1.0.104"
 thiserror = "2.0.21"
 clap = { version = "4.6.9", features = ["derive"] }

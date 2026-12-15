@@ -13,6 +13,7 @@ zlib-rs.workspace = true
 tracing.workspace = true
 larp-tracy.workspace = true
 anyhow.workspace = true
+openxr.workspace = true
 smallvec = "1.16"
 larp-formats.workspace = true
 larp-pipeline.workspace = true

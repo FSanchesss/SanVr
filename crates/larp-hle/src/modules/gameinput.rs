@@ -1810,7 +1810,12 @@ impl State {
             note_input(LastInput::KeyboardMouse);
         }
         let typed = self.taps.poll(typed, retain_taps, now);
-        self.update(devices, PAD, Some(Value::Pad(with_keys(pad, &typed))), now, &mut events);
+        let mut joined = with_keys(pad, &typed);
+        // VR mode: ducking for real crouches the character (a left stick tap).
+        if !holding && larp_gpu::vr::crouch_button() {
+            joined.buttons |= LEFT_STICK;
+        }
+        self.update(devices, PAD, Some(Value::Pad(joined)), now, &mut events);
         self.update(devices, KEYBOARD, Some(Value::Keys(keys)), now, &mut events);
         events
     }

@@ -154,10 +154,9 @@ fn apply(lens: &mut f32, native: f32, horizontal: f32) {
 }
 
 unsafe extern "C" fn before_publish(regs: *mut Regs) {
-    let Some(horizontal) = larp_hle::settings::first_person_fov() else {
-        return;
-    };
-    if !larp_hle::firstperson::on() {
+    let vr = larp_gpu::vr::enabled();
+    let horizontal = larp_hle::settings::first_person_fov().filter(|_| larp_hle::firstperson::on());
+    if horizontal.is_none() && !vr {
         return;
     }
     let base = BASE.load(Ordering::Acquire);
@@ -171,7 +170,9 @@ unsafe extern "C" fn before_publish(regs: *mut Regs) {
         return;
     }
     // SAFETY: checked publisher call, during the camera update.
-    if let Some(native) = unsafe { gameplay_lens(base) } {
+    if let Some(horizontal) = horizontal
+        && let Some(native) = unsafe { gameplay_lens(base) }
+    {
         // SAFETY: RCX points at the caller's aligned, private stack frame.
         // Only this field changes. The title publishes it at 0xf5202a.
         let lens = unsafe { &mut *((regs.rcx as usize + FOV) as *mut f32) };
@@ -186,6 +187,12 @@ unsafe extern "C" fn before_publish(regs: *mut Regs) {
                 );
             }
         }
+    }
+    if vr {
+        // SAFETY: the same private frame, about to be published: its
+        // matrix from offset 0 and its field of view (`crate::vr`
+        // checks the matrix before it changes anything).
+        unsafe { larp_gpu::vr::publish(regs.rcx as *mut u8, (regs.rcx as usize + FOV) as *mut f32) };
     }
 }
 

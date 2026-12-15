@@ -704,6 +704,9 @@ fn guide_transitions(
 /// `title_list`: the frame's depth and motion vectors are copied where the
 /// dispatch stands, and its camera is read.
 pub(crate) fn dispatched(list: &HostList, title_list: This, d: &Dispatched) {
+if crate::vr::enabled() {
+        crate::vr::dispatched(d.fov, CAMERA_SOURCE.get().and_then(|read| read()));
+    }
     if !wants_inputs() {
         return;
     }
